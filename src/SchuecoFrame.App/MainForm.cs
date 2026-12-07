@@ -1,0 +1,102 @@
+using SchuecoFrame.App.Controls;
+using SchuecoFrame.Core.Document;
+using SchuecoFrame.Core.Editing;
+using SchuecoFrame.Core.Shapes;
+
+namespace SchuecoFrame.App
+{
+	/// <summary>
+	/// Main window. It is a thin view: user actions are forwarded to <see cref="DrawingEditor"/>,
+	/// and the UI is refreshed from the model events. No editing logic lives here.
+	/// </summary>
+	public partial class MainForm : Form
+	{
+		private readonly DrawingEditor _editor = new();
+
+		public MainForm()
+		{
+			InitializeComponent();
+
+			workspace.Editor = _editor;
+			workspace.Viewport.Changed += (_, _) => UpdateZoomStatus();
+
+			_editor.Document.ShapesChanged += Document_ShapesChanged;
+			_editor.Document.ShapePropertyChanged += Document_ShapePropertyChanged;
+			_editor.Selection.SelectionChanged += (_, _) => UpdateSelectionState();
+			_editor.History.StateChanged += (_, _) => UpdateHistoryState();
+
+			UpdateHistoryState();
+			UpdateSelectionState();
+			UpdateObjectCount();
+			UpdateZoomStatus();
+		}
+
+		// ---- Toolbar -------------------------------------------------------------------------
+
+		private void BtnRectangle_Click(object? sender, EventArgs e) => _editor.CreateRectangle(workspace.VisibleCenter);
+
+		private void BtnCircle_Click(object? sender, EventArgs e) => _editor.CreateCircle(workspace.VisibleCenter);
+
+		private void BtnDelete_Click(object? sender, EventArgs e) => _editor.DeleteSelection();
+
+		private void BtnUndo_Click(object? sender, EventArgs e) => _editor.Undo();
+
+		private void BtnRedo_Click(object? sender, EventArgs e) => _editor.Redo();
+
+		private void BtnGrid_CheckedChanged(object? sender, EventArgs e) => workspace.ShowGrid = btnGrid.Checked;
+
+		// ---- Model -> object list ------------------------------------------------------------
+
+		private void Document_ShapesChanged(object? sender, ShapeCollectionChangedEventArgs e)
+		{
+			// The list mirrors the document order, so the event index maps 1:1 to the list index.
+			if (e.Change == ShapeCollectionChange.Added)
+				lstObjects.Items.Insert(e.Index, e.Shape);
+			else
+				lstObjects.Items.RemoveAt(e.Index);
+
+			UpdateObjectCount();
+		}
+
+		private void Document_ShapePropertyChanged(object? sender, ShapePropertyChangedEventArgs e)
+		{
+			if (e.PropertyName != nameof(Shape.Name)) return;
+
+			// ListBox caches item text; re-assigning the item forces it to call ToString() again.
+			var index = _editor.Document.IndexOf(e.Shape);
+			if (index >= 0) lstObjects.Items[index] = e.Shape;
+			UpdateSelectionState();
+		}
+
+		// ---- Status / command state ----------------------------------------------------------
+
+		private void UpdateHistoryState()
+		{
+			var history = _editor.History;
+			btnUndo.Enabled = history.CanUndo;
+			btnRedo.Enabled = history.CanRedo;
+			btnUndo.ToolTipText = history.CanUndo ? $"Undo {history.UndoDescription}" : "Nothing to undo";
+			btnRedo.ToolTipText = history.CanRedo ? $"Redo {history.RedoDescription}" : "Nothing to redo";
+		}
+
+		private void UpdateSelectionState()
+		{
+			var selection = _editor.Selection;
+			btnDelete.Enabled = !selection.IsEmpty;
+			lblSelection.Text = selection.Count switch
+			{
+				0 => "No selection",
+				1 => $"Selected: {selection.Primary}",
+				_ => $"{selection.Count} objects selected",
+			};
+		}
+
+		private void UpdateObjectCount() =>
+			lblObjectCount.Text = _editor.Document.Count == 1 ? "1 object" : $"{_editor.Document.Count} objects";
+
+		private void UpdateZoomStatus() => lblZoom.Text = $"Zoom {workspace.Viewport.Zoom:P0}";
+
+		private void Workspace_WorldMouseMove(object? sender, WorldPointEventArgs e) =>
+			lblPosition.Text = $"X: {e.Point.X:0}   Y: {e.Point.Y:0}";
+	}
+}
