@@ -77,12 +77,16 @@ public sealed class DrawingEditor
     }
 
     /// <summary>
-    /// Avoids stacking new objects exactly on top of each other (clicking "Rectangle" twice would
-    /// otherwise look like nothing happened): cascades diagonally until the spot is free.
+    /// Rounds the desired center to whole units and avoids stacking new objects exactly on top of
+    /// each other (clicking "Rectangle" twice would otherwise look like nothing happened):
+    /// cascades diagonally until the spot is free.
     /// </summary>
     private Point2D FindFreeCenter(Point2D desired)
     {
-        var candidate = desired;
+        // New objects start on whole units: the property panel then shows clean values (e.g. 326, not 325.5).
+        var candidate = new Point2D(
+            Math.Round(desired.X, MidpointRounding.AwayFromZero),
+            Math.Round(desired.Y, MidpointRounding.AwayFromZero));
         for (var i = 0; i < 100 && IsCenterTaken(candidate); i++)
             candidate += new Vector2D(CascadeStep, CascadeStep);
         return candidate;

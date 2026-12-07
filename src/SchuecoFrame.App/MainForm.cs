@@ -1,4 +1,5 @@
 using SchuecoFrame.App.Controls;
+using SchuecoFrame.App.PropertyEditing;
 using SchuecoFrame.Core.Document;
 using SchuecoFrame.Core.Editing;
 using SchuecoFrame.Core.Shapes;
@@ -19,6 +20,8 @@ public partial class MainForm : Form
     /// </summary>
     private bool _syncingSelection;
 
+    private bool _propertyRefreshPending;
+
     public MainForm()
     {
         InitializeComponent();
@@ -33,6 +36,7 @@ public partial class MainForm : Form
 
         UpdateHistoryState();
         UpdateSelectionState();
+        UpdatePropertyPanel();
         UpdateObjectCount();
         UpdateZoomStatus();
     }
@@ -69,6 +73,10 @@ public partial class MainForm : Form
 
     private void Document_ShapePropertyChanged(object? sender, ShapePropertyChangedEventArgs e)
     {
+        // The panel must reflect changes made elsewhere too (dragging, resizing, undo/redo).
+        if (propertyGrid.SelectedObject is ShapeProperties shown && ReferenceEquals(shown.Shape, e.Shape))
+            SchedulePropertyGridRefresh();
+
         if (e.PropertyName != nameof(Shape.Name)) return;
 
         // ListBox caches item text; re-assigning the item forces it to call ToString() again.
@@ -91,6 +99,45 @@ public partial class MainForm : Form
     {
         if (!_syncingSelection) RunSyncingSelection(PushSelectionToList);
         UpdateSelectionState();
+        UpdatePropertyPanel();
+    }
+
+    // ---- Property panel ------------------------------------------------------------------
+
+    /// <summary>
+    /// The panel edits exactly one object. For a multi-selection it stays empty: editing a shared
+    /// X on several objects would need one composite undo step, which PropertyGrid does not expose
+    /// a clean hook for (documented as a possible improvement).
+    /// </summary>
+    private void UpdatePropertyPanel()
+    {
+        var selection = _editor.Selection;
+        var target = selection.Count == 1 ? selection.Primary : null;
+
+        if (propertyGrid.SelectedObject is ShapeProperties shown && ReferenceEquals(shown.Shape, target)) return;
+
+        propertyGrid.SelectedObject = target is null ? null : ShapeProperties.For(_editor, target);
+        lblPropertiesHeader.Text = selection.Count switch
+        {
+            0 => "Properties",
+            1 => $"Properties: {target!.Kind}",
+            _ => $"Properties: {selection.Count} objects (select one to edit)",
+        };
+    }
+
+    /// <summary>
+    /// Coalesces refreshes: while dragging, a shape raises many change notifications per frame,
+    /// but the grid only needs to be refreshed once per message loop iteration.
+    /// </summary>
+    private void SchedulePropertyGridRefresh()
+    {
+        if (_propertyRefreshPending || !IsHandleCreated) return;
+        _propertyRefreshPending = true;
+        BeginInvoke(() =>
+        {
+            _propertyRefreshPending = false;
+            propertyGrid.Refresh();
+        });
     }
 
     private void LstObjects_SelectedIndexChanged(object? sender, EventArgs e)

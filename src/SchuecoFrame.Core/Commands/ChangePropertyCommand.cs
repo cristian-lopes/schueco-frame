@@ -27,6 +27,9 @@ public sealed class ChangePropertyCommand : IUndoableCommand
 
         OldValue = Coerce(oldValue, nameof(oldValue));
         NewValue = Coerce(newValue, nameof(newValue));
+
+        // Captured now: after a rename, the description must still show the name the user knew.
+        Description = $"Change {_property.Name} of {shape.Name}";
     }
 
     public Shape Shape { get; }
@@ -34,7 +37,7 @@ public sealed class ChangePropertyCommand : IUndoableCommand
     public object? OldValue { get; }
     public object? NewValue { get; }
 
-    public string Description => $"Change {PropertyName} of {Shape.Name}";
+    public string Description { get; }
 
     public void Execute() => SetValue(NewValue);
 

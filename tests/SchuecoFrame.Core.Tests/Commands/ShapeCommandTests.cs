@@ -165,4 +165,12 @@ public class ShapeCommandTests
         Assert.Empty(_doc.Shapes);
         Assert.False(_history.CanUndo);
     }
+
+    [Fact]
+    public void Rename_description_keeps_the_original_name()
+    {
+        var rect = new RectangleShape("Door", 0, 0, 10, 10);
+        _history.Execute(new ChangePropertyCommand(rect, nameof(Shape.Name), "Door", "Window"));
+        Assert.Equal("Change Name of Door", _history.UndoDescription);
+    }
 }

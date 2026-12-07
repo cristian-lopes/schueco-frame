@@ -69,4 +69,13 @@ public class DrawingEditorTests
         Assert.False(_editor.DeleteSelection());
         Assert.Equal(1, _editor.History.UndoCount);
     }
+
+    [Fact]
+    public void New_shapes_are_placed_on_whole_units()
+    {
+        var rect = _editor.CreateRectangle(new Point2D(386.5, 375.4));
+        Assert.Equal(new Point2D(327, 335), rect.Position); // center rounded to (387, 375)
+        var circle = _editor.CreateCircle(new Point2D(10.2, 10.7));
+        Assert.Equal(new Point2D(10, 11), circle.Center);
+    }
 }
