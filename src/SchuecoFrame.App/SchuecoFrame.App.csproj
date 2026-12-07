@@ -14,4 +14,12 @@
     <ApplicationVisualStyles>true</ApplicationVisualStyles>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <Product>Schueco Frame</Product>
+    <AssemblyTitle>Schueco Frame</AssemblyTitle>
+    <Version>1.0.0</Version>
+    <Authors>Cristian Lopes</Authors>
+    <Copyright>© 2026 Cristian Lopes</Copyright>
+  </PropertyGroup>
+
 </Project>

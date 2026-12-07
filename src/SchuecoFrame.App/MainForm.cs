@@ -46,21 +46,17 @@ public partial class MainForm : Form
         UpdateFlagIcons();
     }
 
-    // ---- Footer credit -------------------------------------------------------------------
+    // ---- About / footer credit -----------------------------------------------------------
 
-    private const string AuthorUrl = "https://cristianlopes.net";
+    private void BtnAbout_Click(object? sender, EventArgs e) => ShowAbout();
 
-    private void LnkAuthor_Click(object? sender, EventArgs e)
+    private void ShowAbout()
     {
-        try
-        {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(AuthorUrl) { UseShellExecute = true });
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            MessageBox.Show(this, $"Could not open {AuthorUrl}.\n\n{ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        }
+        using var about = new AboutForm();
+        about.ShowDialog(this);
     }
+
+    private void LnkAuthor_Click(object? sender, EventArgs e) => ExternalLinks.Open(this, ExternalLinks.AuthorUrl);
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
@@ -94,6 +90,12 @@ public partial class MainForm : Form
     /// </summary>
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (keyData == Keys.F1 && !workspace.IsInteracting)
+        {
+            ShowAbout();
+            return true;
+        }
+
         if (!propertyGrid.ContainsFocus && !workspace.IsInteracting)
         {
             switch (keyData)

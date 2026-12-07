@@ -38,6 +38,7 @@ namespace SchuecoFrame.App
             btnRedo = new ToolStripButton();
             sepHistory = new ToolStripSeparator();
             btnGrid = new ToolStripButton();
+            btnAbout = new ToolStripButton();
             statusStrip = new StatusStrip();
             lblPosition = new ToolStripStatusLabel();
             lblSelection = new ToolStripStatusLabel();
@@ -71,7 +72,7 @@ namespace SchuecoFrame.App
             // 
             toolStrip.GripStyle = ToolStripGripStyle.Hidden;
             toolStrip.ImageScalingSize = new Size(20, 20);
-            toolStrip.Items.AddRange(new ToolStripItem[] { btnRectangle, btnCircle, sepCreate, btnDelete, sepEdit, btnUndo, btnRedo, sepHistory, btnGrid });
+            toolStrip.Items.AddRange(new ToolStripItem[] { btnRectangle, btnCircle, sepCreate, btnDelete, sepEdit, btnUndo, btnRedo, sepHistory, btnGrid, btnAbout });
             toolStrip.Location = new Point(0, 0);
             toolStrip.Name = "toolStrip";
             toolStrip.Padding = new Padding(6, 2, 6, 2);
@@ -147,6 +148,16 @@ namespace SchuecoFrame.App
             btnGrid.Text = "#  Grid";
             btnGrid.ToolTipText = "Show or hide the grid";
             btnGrid.CheckedChanged += BtnGrid_CheckedChanged;
+            // 
+            // btnAbout
+            // 
+            btnAbout.Alignment = ToolStripItemAlignment.Right;
+            btnAbout.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            btnAbout.Name = "btnAbout";
+            btnAbout.Size = new Size(56, 22);
+            btnAbout.Text = "ⓘ  About";
+            btnAbout.ToolTipText = "About this application (F1)";
+            btnAbout.Click += BtnAbout_Click;
             // 
             // statusStrip
             // 
@@ -366,6 +377,7 @@ namespace SchuecoFrame.App
         private ToolStripButton btnRedo;
         private ToolStripSeparator sepHistory;
         private ToolStripButton btnGrid;
+        private ToolStripButton btnAbout;
         private StatusStrip statusStrip;
         private ToolStripStatusLabel lblPosition;
         private ToolStripStatusLabel lblSelection;
