@@ -1,0 +1,7 @@
+* text=auto
+*.cs      text diff=csharp eol=crlf
+*.csproj  text eol=crlf
+*.slnx    text eol=crlf
+*.resx    text eol=crlf
+*.md      text eol=crlf
+*.png     binary

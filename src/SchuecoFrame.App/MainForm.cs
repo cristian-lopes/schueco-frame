@@ -3,100 +3,178 @@ using SchuecoFrame.Core.Document;
 using SchuecoFrame.Core.Editing;
 using SchuecoFrame.Core.Shapes;
 
-namespace SchuecoFrame.App
+namespace SchuecoFrame.App;
+
+/// <summary>
+/// Main window. It is a thin view: user actions are forwarded to <see cref="DrawingEditor"/>,
+/// and the UI is refreshed from the model events. No editing logic lives here.
+/// </summary>
+public partial class MainForm : Form
 {
-	/// <summary>
-	/// Main window. It is a thin view: user actions are forwarded to <see cref="DrawingEditor"/>,
-	/// and the UI is refreshed from the model events. No editing logic lives here.
-	/// </summary>
-	public partial class MainForm : Form
-	{
-		private readonly DrawingEditor _editor = new();
+    private readonly DrawingEditor _editor = new();
 
-		public MainForm()
-		{
-			InitializeComponent();
+    /// <summary>
+    /// True while the form itself is pushing state between the selection model and the list,
+    /// so that the resulting ListBox/SelectionModel events are not echoed back (no feedback loop).
+    /// </summary>
+    private bool _syncingSelection;
 
-			workspace.Editor = _editor;
-			workspace.Viewport.Changed += (_, _) => UpdateZoomStatus();
+    public MainForm()
+    {
+        InitializeComponent();
 
-			_editor.Document.ShapesChanged += Document_ShapesChanged;
-			_editor.Document.ShapePropertyChanged += Document_ShapePropertyChanged;
-			_editor.Selection.SelectionChanged += (_, _) => UpdateSelectionState();
-			_editor.History.StateChanged += (_, _) => UpdateHistoryState();
+        workspace.Editor = _editor;
+        workspace.Viewport.Changed += (_, _) => UpdateZoomStatus();
 
-			UpdateHistoryState();
-			UpdateSelectionState();
-			UpdateObjectCount();
-			UpdateZoomStatus();
-		}
+        _editor.Document.ShapesChanged += Document_ShapesChanged;
+        _editor.Document.ShapePropertyChanged += Document_ShapePropertyChanged;
+        _editor.Selection.SelectionChanged += Selection_SelectionChanged;
+        _editor.History.StateChanged += (_, _) => UpdateHistoryState();
 
-		// ---- Toolbar -------------------------------------------------------------------------
+        UpdateHistoryState();
+        UpdateSelectionState();
+        UpdateObjectCount();
+        UpdateZoomStatus();
+    }
 
-		private void BtnRectangle_Click(object? sender, EventArgs e) => _editor.CreateRectangle(workspace.VisibleCenter);
+    // ---- Toolbar -------------------------------------------------------------------------
 
-		private void BtnCircle_Click(object? sender, EventArgs e) => _editor.CreateCircle(workspace.VisibleCenter);
+    private void BtnRectangle_Click(object? sender, EventArgs e) => _editor.CreateRectangle(workspace.VisibleCenter);
 
-		private void BtnDelete_Click(object? sender, EventArgs e) => _editor.DeleteSelection();
+    private void BtnCircle_Click(object? sender, EventArgs e) => _editor.CreateCircle(workspace.VisibleCenter);
 
-		private void BtnUndo_Click(object? sender, EventArgs e) => _editor.Undo();
+    private void BtnDelete_Click(object? sender, EventArgs e) => _editor.DeleteSelection();
 
-		private void BtnRedo_Click(object? sender, EventArgs e) => _editor.Redo();
+    private void BtnUndo_Click(object? sender, EventArgs e) => _editor.Undo();
 
-		private void BtnGrid_CheckedChanged(object? sender, EventArgs e) => workspace.ShowGrid = btnGrid.Checked;
+    private void BtnRedo_Click(object? sender, EventArgs e) => _editor.Redo();
 
-		// ---- Model -> object list ------------------------------------------------------------
+    private void BtnGrid_CheckedChanged(object? sender, EventArgs e) => workspace.ShowGrid = btnGrid.Checked;
 
-		private void Document_ShapesChanged(object? sender, ShapeCollectionChangedEventArgs e)
-		{
-			// The list mirrors the document order, so the event index maps 1:1 to the list index.
-			if (e.Change == ShapeCollectionChange.Added)
-				lstObjects.Items.Insert(e.Index, e.Shape);
-			else
-				lstObjects.Items.RemoveAt(e.Index);
+    // ---- Model -> object list ------------------------------------------------------------
 
-			UpdateObjectCount();
-		}
+    private void Document_ShapesChanged(object? sender, ShapeCollectionChangedEventArgs e)
+    {
+        // The list mirrors the document order, so the event index maps 1:1 to the list index.
+        RunSyncingSelection(() =>
+        {
+            if (e.Change == ShapeCollectionChange.Added)
+                lstObjects.Items.Insert(e.Index, e.Shape);
+            else
+                lstObjects.Items.RemoveAt(e.Index);
+        });
 
-		private void Document_ShapePropertyChanged(object? sender, ShapePropertyChangedEventArgs e)
-		{
-			if (e.PropertyName != nameof(Shape.Name)) return;
+        UpdateObjectCount();
+    }
 
-			// ListBox caches item text; re-assigning the item forces it to call ToString() again.
-			var index = _editor.Document.IndexOf(e.Shape);
-			if (index >= 0) lstObjects.Items[index] = e.Shape;
-			UpdateSelectionState();
-		}
+    private void Document_ShapePropertyChanged(object? sender, ShapePropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(Shape.Name)) return;
 
-		// ---- Status / command state ----------------------------------------------------------
+        // ListBox caches item text; re-assigning the item forces it to call ToString() again.
+        // Re-assigning also drops the item's selected state, so it is restored afterwards.
+        var index = _editor.Document.IndexOf(e.Shape);
+        if (index >= 0)
+        {
+            RunSyncingSelection(() =>
+            {
+                lstObjects.Items[index] = e.Shape;
+                lstObjects.SetSelected(index, _editor.Selection.IsSelected(e.Shape));
+            });
+        }
+        UpdateSelectionState();
+    }
 
-		private void UpdateHistoryState()
-		{
-			var history = _editor.History;
-			btnUndo.Enabled = history.CanUndo;
-			btnRedo.Enabled = history.CanRedo;
-			btnUndo.ToolTipText = history.CanUndo ? $"Undo {history.UndoDescription}" : "Nothing to undo";
-			btnRedo.ToolTipText = history.CanRedo ? $"Redo {history.RedoDescription}" : "Nothing to redo";
-		}
+    // ---- Selection sync: model <-> list ----------------------------------------------------
 
-		private void UpdateSelectionState()
-		{
-			var selection = _editor.Selection;
-			btnDelete.Enabled = !selection.IsEmpty;
-			lblSelection.Text = selection.Count switch
-			{
-				0 => "No selection",
-				1 => $"Selected: {selection.Primary}",
-				_ => $"{selection.Count} objects selected",
-			};
-		}
+    private void Selection_SelectionChanged(object? sender, EventArgs e)
+    {
+        if (!_syncingSelection) RunSyncingSelection(PushSelectionToList);
+        UpdateSelectionState();
+    }
 
-		private void UpdateObjectCount() =>
-			lblObjectCount.Text = _editor.Document.Count == 1 ? "1 object" : $"{_editor.Document.Count} objects";
+    private void LstObjects_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        if (_syncingSelection) return;
+        RunSyncingSelection(() => _editor.Selection.SelectMany(lstObjects.SelectedItems.Cast<Shape>()));
+    }
 
-		private void UpdateZoomStatus() => lblZoom.Text = $"Zoom {workspace.Viewport.Zoom:P0}";
+    private void PushSelectionToList()
+    {
+        lstObjects.BeginUpdate();
+        try
+        {
+            // List indices (not document indices) on purpose: during a delete, the selection model is
+            // notified before this form, so the list may still contain the shape being removed.
+            lstObjects.ClearSelected();
+            foreach (var shape in _editor.Selection.SelectedShapes)
+            {
+                var index = lstObjects.Items.IndexOf(shape);
+                if (index >= 0) lstObjects.SetSelected(index, true);
+            }
 
-		private void Workspace_WorldMouseMove(object? sender, WorldPointEventArgs e) =>
-			lblPosition.Text = $"X: {e.Point.X:0}   Y: {e.Point.Y:0}";
-	}
+            // Make sure the primary selected object is visible in the list.
+            if (_editor.Selection.Primary is { } primary)
+                EnsureListItemVisible(lstObjects.Items.IndexOf(primary));
+        }
+        finally
+        {
+            lstObjects.EndUpdate();
+        }
+    }
+
+    private void EnsureListItemVisible(int index)
+    {
+        if (index < 0 || lstObjects.ItemHeight <= 0) return;
+        var visibleCount = Math.Max(1, lstObjects.ClientSize.Height / lstObjects.ItemHeight);
+        if (index < lstObjects.TopIndex)
+            lstObjects.TopIndex = index;
+        else if (index >= lstObjects.TopIndex + visibleCount)
+            lstObjects.TopIndex = index - visibleCount + 1;
+    }
+
+    private void RunSyncingSelection(Action action)
+    {
+        var wasSyncing = _syncingSelection;
+        _syncingSelection = true;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            _syncingSelection = wasSyncing;
+        }
+    }
+
+    // ---- Status / command state ----------------------------------------------------------
+
+    private void UpdateHistoryState()
+    {
+        var history = _editor.History;
+        btnUndo.Enabled = history.CanUndo;
+        btnRedo.Enabled = history.CanRedo;
+        btnUndo.ToolTipText = history.CanUndo ? $"Undo {history.UndoDescription}" : "Nothing to undo";
+        btnRedo.ToolTipText = history.CanRedo ? $"Redo {history.RedoDescription}" : "Nothing to redo";
+    }
+
+    private void UpdateSelectionState()
+    {
+        var selection = _editor.Selection;
+        btnDelete.Enabled = !selection.IsEmpty;
+        lblSelection.Text = selection.Count switch
+        {
+            0 => "No selection",
+            1 => $"Selected: {selection.Primary}",
+            _ => $"{selection.Count} objects selected",
+        };
+    }
+
+    private void UpdateObjectCount() =>
+        lblObjectCount.Text = _editor.Document.Count == 1 ? "1 object" : $"{_editor.Document.Count} objects";
+
+    private void UpdateZoomStatus() => lblZoom.Text = $"Zoom {workspace.Viewport.Zoom:P0}";
+
+    private void Workspace_WorldMouseMove(object? sender, WorldPointEventArgs e) =>
+        lblPosition.Text = $"X: {e.Point.X:0}   Y: {e.Point.Y:0}";
 }
