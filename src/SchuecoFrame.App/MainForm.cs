@@ -42,6 +42,46 @@ public partial class MainForm : Form
 
         // Keyboard shortcuts (arrows, Escape) target the workspace right from the start.
         ActiveControl = workspace;
+
+        UpdateFlagIcons();
+    }
+
+    // ---- Footer credit -------------------------------------------------------------------
+
+    private const string AuthorUrl = "https://cristianlopes.net";
+
+    private void LnkAuthor_Click(object? sender, EventArgs e)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(AuthorUrl) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            MessageBox.Show(this, $"Could not open {AuthorUrl}.\n\n{ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        base.OnDpiChanged(e);
+        UpdateFlagIcons(); // fonts were rescaled: regenerate the flags at the new line height
+    }
+
+    /// <summary>Draws the flags at roughly the cap height of the status bar text, so they sit on the text line.</summary>
+    private void UpdateFlagIcons()
+    {
+        var height = Math.Max(8, (int)Math.Round(statusStrip.Font.Height * 0.72));
+        SetFlag(lblFlagGermany, Rendering.FlagIcons.Germany(height));
+        SetFlag(lblFlagPortugal, Rendering.FlagIcons.Portugal(height));
+        SetFlag(lblFlagBrazil, Rendering.FlagIcons.Brazil(height));
+
+        static void SetFlag(ToolStripStatusLabel label, Bitmap flag)
+        {
+            var old = label.Image;
+            label.Image = flag;
+            old?.Dispose();
+        }
     }
 
     // ---- Keyboard shortcuts --------------------------------------------------------------

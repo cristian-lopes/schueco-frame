@@ -43,6 +43,11 @@ namespace SchuecoFrame.App
             lblSelection = new ToolStripStatusLabel();
             lblObjectCount = new ToolStripStatusLabel();
             lblZoom = new ToolStripStatusLabel();
+            lblPoweredBy = new ToolStripStatusLabel();
+            lnkAuthor = new ToolStripStatusLabel();
+            lblFlagGermany = new ToolStripStatusLabel();
+            lblFlagPortugal = new ToolStripStatusLabel();
+            lblFlagBrazil = new ToolStripStatusLabel();
             splitMain = new SplitContainer();
             lstObjects = new ListBox();
             lblObjectsHeader = new Label();
@@ -145,7 +150,8 @@ namespace SchuecoFrame.App
             // 
             // statusStrip
             // 
-            statusStrip.Items.AddRange(new ToolStripItem[] { lblPosition, lblSelection, lblObjectCount, lblZoom });
+            statusStrip.Items.AddRange(new ToolStripItem[] { lblPosition, lblSelection, lblObjectCount, lblZoom, lblPoweredBy, lnkAuthor, lblFlagGermany, lblFlagPortugal, lblFlagBrazil });
+            statusStrip.ShowItemToolTips = true;
             statusStrip.Location = new Point(0, 778);
             statusStrip.Name = "statusStrip";
             statusStrip.Size = new Size(1280, 22);
@@ -174,6 +180,55 @@ namespace SchuecoFrame.App
             // 
             lblZoom.Name = "lblZoom";
             lblZoom.Size = new Size(65, 17);
+            // 
+            // lblPoweredBy
+            // 
+            lblPoweredBy.BorderSides = ToolStripStatusLabelBorderSides.Left;
+            lblPoweredBy.BorderStyle = Border3DStyle.Etched;
+            lblPoweredBy.ForeColor = SystemColors.GrayText;
+            lblPoweredBy.Margin = new Padding(8, 3, 0, 2);
+            lblPoweredBy.Name = "lblPoweredBy";
+            lblPoweredBy.Padding = new Padding(6, 0, 0, 0);
+            lblPoweredBy.Size = new Size(72, 17);
+            lblPoweredBy.Text = "powered by";
+            // 
+            // lnkAuthor
+            // 
+            lnkAuthor.IsLink = true;
+            lnkAuthor.LinkBehavior = LinkBehavior.HoverUnderline;
+            lnkAuthor.Margin = new Padding(0, 3, 2, 2);
+            lnkAuthor.Name = "lnkAuthor";
+            lnkAuthor.Size = new Size(85, 17);
+            lnkAuthor.Text = "Cristian Lopes";
+            lnkAuthor.ToolTipText = "https://cristianlopes.net";
+            lnkAuthor.Click += LnkAuthor_Click;
+            // 
+            // lblFlagGermany
+            // 
+            lblFlagGermany.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            lblFlagGermany.ImageScaling = ToolStripItemImageScaling.None;
+            lblFlagGermany.Margin = new Padding(2, 3, 0, 2);
+            lblFlagGermany.Name = "lblFlagGermany";
+            lblFlagGermany.Size = new Size(18, 17);
+            lblFlagGermany.ToolTipText = "Deutschland";
+            // 
+            // lblFlagPortugal
+            // 
+            lblFlagPortugal.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            lblFlagPortugal.ImageScaling = ToolStripItemImageScaling.None;
+            lblFlagPortugal.Margin = new Padding(2, 3, 0, 2);
+            lblFlagPortugal.Name = "lblFlagPortugal";
+            lblFlagPortugal.Size = new Size(16, 17);
+            lblFlagPortugal.ToolTipText = "Portugal";
+            // 
+            // lblFlagBrazil
+            // 
+            lblFlagBrazil.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            lblFlagBrazil.ImageScaling = ToolStripItemImageScaling.None;
+            lblFlagBrazil.Margin = new Padding(2, 3, 4, 2);
+            lblFlagBrazil.Name = "lblFlagBrazil";
+            lblFlagBrazil.Size = new Size(16, 17);
+            lblFlagBrazil.ToolTipText = "Brasil";
             // 
             // splitMain
             // 
@@ -316,6 +371,11 @@ namespace SchuecoFrame.App
         private ToolStripStatusLabel lblSelection;
         private ToolStripStatusLabel lblObjectCount;
         private ToolStripStatusLabel lblZoom;
+        private ToolStripStatusLabel lblPoweredBy;
+        private ToolStripStatusLabel lnkAuthor;
+        private ToolStripStatusLabel lblFlagGermany;
+        private ToolStripStatusLabel lblFlagPortugal;
+        private ToolStripStatusLabel lblFlagBrazil;
         private SplitContainer splitMain;
         private ListBox lstObjects;
         private Label lblObjectsHeader;
