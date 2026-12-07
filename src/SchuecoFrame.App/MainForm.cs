@@ -39,6 +39,41 @@ public partial class MainForm : Form
         UpdatePropertyPanel();
         UpdateObjectCount();
         UpdateZoomStatus();
+
+        // Keyboard shortcuts (arrows, Escape) target the workspace right from the start.
+        ActiveControl = workspace;
+    }
+
+    // ---- Keyboard shortcuts --------------------------------------------------------------
+
+    /// <summary>
+    /// Application-wide shortcuts. They are disabled while the property panel has the focus, so that
+    /// text editing there keeps its own Ctrl+Z, Ctrl+A and Delete, and during a mouse gesture, so
+    /// that the document cannot change under a drag.
+    /// Arrow keys and Escape are handled by the workspace itself.
+    /// </summary>
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (!propertyGrid.ContainsFocus && !workspace.IsInteracting)
+        {
+            switch (keyData)
+            {
+                case Keys.Control | Keys.Z:
+                    _editor.Undo();
+                    return true;
+                case Keys.Control | Keys.Y:
+                case Keys.Control | Keys.Shift | Keys.Z:
+                    _editor.Redo();
+                    return true;
+                case Keys.Control | Keys.A:
+                    _editor.SelectAll();
+                    return true;
+                case Keys.Delete:
+                    _editor.DeleteSelection();
+                    return true;
+            }
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
     }
 
     // ---- Toolbar -------------------------------------------------------------------------
@@ -201,8 +236,8 @@ public partial class MainForm : Form
         var history = _editor.History;
         btnUndo.Enabled = history.CanUndo;
         btnRedo.Enabled = history.CanRedo;
-        btnUndo.ToolTipText = history.CanUndo ? $"Undo {history.UndoDescription}" : "Nothing to undo";
-        btnRedo.ToolTipText = history.CanRedo ? $"Redo {history.RedoDescription}" : "Nothing to redo";
+        btnUndo.ToolTipText = history.CanUndo ? $"Undo {history.UndoDescription} (Ctrl+Z)" : "Nothing to undo";
+        btnRedo.ToolTipText = history.CanRedo ? $"Redo {history.RedoDescription} (Ctrl+Y)" : "Nothing to redo";
     }
 
     private void UpdateSelectionState()

@@ -6,8 +6,9 @@ namespace SchuecoFrame.Core.Commands;
 /// <summary>
 /// Moves one or more shapes. Positions are absolute (from/to), so a drag in the workspace can
 /// move the shapes live and record a single command on mouse-up.
+/// Consecutive moves of the same shapes can be merged (keyboard nudging).
 /// </summary>
-public sealed class MoveShapesCommand : IUndoableCommand
+public sealed class MoveShapesCommand : IMergeableCommand
 {
     private readonly List<ShapeMove> _moves;
 
@@ -37,6 +38,25 @@ public sealed class MoveShapesCommand : IUndoableCommand
     public void Undo()
     {
         foreach (var m in _moves) m.Shape.Position = m.From;
+    }
+
+    /// <summary>
+    /// Merges a following move of exactly the same shapes that continues where this one ended:
+    /// the result goes from this command's origins to the other command's destinations.
+    /// </summary>
+    public bool TryMerge(IUndoableCommand next)
+    {
+        if (next is not MoveShapesCommand other || other._moves.Count != _moves.Count) return false;
+
+        for (var i = 0; i < _moves.Count; i++)
+        {
+            if (!ReferenceEquals(_moves[i].Shape, other._moves[i].Shape) || _moves[i].To != other._moves[i].From)
+                return false;
+        }
+
+        for (var i = 0; i < _moves.Count; i++)
+            _moves[i] = _moves[i] with { To = other._moves[i].To };
+        return true;
     }
 }
 

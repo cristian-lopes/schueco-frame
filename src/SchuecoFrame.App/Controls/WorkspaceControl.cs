@@ -191,14 +191,54 @@ public sealed class WorkspaceControl : Control
         if (!Capture) CancelGesture();
     }
 
+    // ---- Keyboard -----------------------------------------------------------------------------
+
+    /// <summary>Nudge distance in world units for an arrow key (with Shift: <see cref="LargeNudge"/>).</summary>
+    private const double SmallNudge = 1;
+    private const double LargeNudge = 10;
+
+    /// <summary>True while a mouse gesture (move, resize, rubber band) is in progress.</summary>
+    [Browsable(false)]
+    public bool IsInteracting => _gesture is not null;
+
+    /// <summary>
+    /// Arrow keys are handled here (and not in OnKeyDown) because otherwise WinForms uses them for
+    /// focus navigation between controls before the workspace ever sees them.
+    /// </summary>
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (_editor is not null && _gesture is null && NudgeOffset(keyData) is { } offset)
+        {
+            _editor.Nudge(offset);
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.KeyCode == Keys.Escape && _gesture is not null)
+        if (e.KeyCode != Keys.Escape) return;
+
+        // Escape first aborts a running gesture; pressed again, it clears the selection.
+        if (_gesture is not null) CancelGesture();
+        else _editor?.Selection.Clear();
+        e.Handled = true;
+    }
+
+    private static Vector2D? NudgeOffset(Keys keyData)
+    {
+        var step = (keyData & Keys.Modifiers) == Keys.Shift ? LargeNudge : SmallNudge;
+        if ((keyData & Keys.Modifiers) is not (Keys.None or Keys.Shift)) return null;
+
+        return (keyData & Keys.KeyCode) switch
         {
-            CancelGesture();
-            e.Handled = true;
-        }
+            Keys.Left => new Vector2D(-step, 0),
+            Keys.Right => new Vector2D(step, 0),
+            Keys.Up => new Vector2D(0, -step),
+            Keys.Down => new Vector2D(0, step),
+            _ => null,
+        };
     }
 
     private void CancelGesture()

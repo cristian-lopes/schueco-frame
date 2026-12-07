@@ -96,4 +96,39 @@ public class UndoRedoManagerTests
         _manager.Clear();
         Assert.Equal(4, count);
     }
+
+    private sealed class SumCommand(List<int> state, int value) : IMergeableCommand
+    {
+        public int Value { get; private set; } = value;
+        public string Description => $"Sum {Value}";
+        public void Execute() => state.Add(Value);
+        public void Undo() => state.RemoveAll(_ => true);
+        public bool TryMerge(IUndoableCommand next)
+        {
+            if (next is not SumCommand other) return false;
+            Value += other.Value;
+            return true;
+        }
+    }
+
+    [Fact]
+    public void Mergeable_command_absorbs_the_next_one_only_when_asked()
+    {
+        _manager.Execute(new SumCommand(_state, 1));
+        _manager.Execute(new SumCommand(_state, 2), mergeWithPrevious: true);
+        _manager.Execute(new SumCommand(_state, 3), mergeWithPrevious: false);
+
+        Assert.Equal(2, _manager.UndoCount);
+        _manager.Undo();
+        Assert.Equal("Sum 3", _manager.RedoDescription);
+        Assert.Equal("Sum 3", _manager.UndoDescription);
+    }
+
+    [Fact]
+    public void Merge_is_refused_by_incompatible_commands()
+    {
+        _manager.Execute(new SumCommand(_state, 1));
+        _manager.Execute(new CounterCommand(_state, 5), mergeWithPrevious: true);
+        Assert.Equal(2, _manager.UndoCount);
+    }
 }

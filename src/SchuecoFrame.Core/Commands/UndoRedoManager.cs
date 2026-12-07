@@ -29,6 +29,9 @@ public sealed class UndoRedoManager
 
     public string? RedoDescription => _redo.TryPeek(out var c) ? c.Description : null;
 
+    /// <summary>The command that the next <see cref="Undo"/> would revert, or null.</summary>
+    public IUndoableCommand? LastCommand => _undo.Last?.Value;
+
     public int UndoCount => _undo.Count;
 
     public int RedoCount => _redo.Count;
@@ -37,10 +40,23 @@ public sealed class UndoRedoManager
     /// Executes the command and records it. If <see cref="IUndoableCommand.Execute"/> throws,
     /// nothing is recorded and the exception propagates.
     /// </summary>
-    public void Execute(IUndoableCommand command)
+    public void Execute(IUndoableCommand command) => Execute(command, mergeWithPrevious: false);
+
+    /// <summary>
+    /// Executes the command; when <paramref name="mergeWithPrevious"/> is true and the most recent
+    /// command is an <see cref="IMergeableCommand"/> that accepts it, both become one undo step.
+    /// Merging never happens across an undo (the redo history must be empty).
+    /// </summary>
+    public void Execute(IUndoableCommand command, bool mergeWithPrevious)
     {
         ArgumentNullException.ThrowIfNull(command);
         command.Execute();
+
+        if (mergeWithPrevious && _redo.Count == 0 && _undo.Last?.Value is IMergeableCommand last && last.TryMerge(command))
+        {
+            OnStateChanged();
+            return;
+        }
 
         _undo.AddLast(command);
         if (Capacity > 0 && _undo.Count > Capacity) _undo.RemoveFirst();

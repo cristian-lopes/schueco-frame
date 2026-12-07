@@ -173,4 +173,18 @@ public class ShapeCommandTests
         _history.Execute(new ChangePropertyCommand(rect, nameof(Shape.Name), "Door", "Window"));
         Assert.Equal("Change Name of Door", _history.UndoDescription);
     }
+
+    [Fact]
+    public void Move_merges_only_continuous_moves_of_the_same_shapes()
+    {
+        var a = new RectangleShape("A", 0, 0, 10, 10);
+        var b = new RectangleShape("B", 0, 0, 10, 10);
+        var first = new MoveShapesCommand(a, new Point2D(0, 0), new Point2D(1, 0));
+
+        Assert.False(first.TryMerge(new MoveShapesCommand(b, new Point2D(0, 0), new Point2D(1, 0))));  // other shape
+        Assert.False(first.TryMerge(new MoveShapesCommand(a, new Point2D(5, 5), new Point2D(6, 5))));  // not continuous
+        Assert.True(first.TryMerge(new MoveShapesCommand(a, new Point2D(1, 0), new Point2D(2, 3))));
+
+        Assert.Equal(new ShapeMove(a, new Point2D(0, 0), new Point2D(2, 3)), Assert.Single(first.Moves));
+    }
 }

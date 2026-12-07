@@ -102,7 +102,7 @@ namespace SchuecoFrame.App
             btnDelete.Name = "btnDelete";
             btnDelete.Size = new Size(64, 22);
             btnDelete.Text = "✕  Delete";
-            btnDelete.ToolTipText = "Delete the selected objects";
+            btnDelete.ToolTipText = "Delete the selected objects (Del)";
             btnDelete.Click += BtnDelete_Click;
             // 
             // sepEdit
