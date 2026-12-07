@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using SchuecoFrame.App.Interaction;
 using SchuecoFrame.App.Rendering;
+using SchuecoFrame.Core.Document;
 using SchuecoFrame.Core.Editing;
 using SchuecoFrame.Core.Geometry;
 using SchuecoFrame.Core.Shapes;
@@ -10,15 +11,19 @@ namespace SchuecoFrame.App.Controls;
 
 /// <summary>
 /// The drawing area. A custom-painted control (GDI+) that renders the editor's document and
-/// translates mouse input into editor operations. It holds no document state of its own: it
-/// observes the models and repaints when they change.
+/// translates mouse input into editor operations through gestures. It holds no document state of
+/// its own: it observes the models and repaints when they change.
 /// </summary>
 public sealed class WorkspaceControl : Control
 {
-    /// <summary>Hit-test tolerance in screen pixels (constant regardless of zoom).</summary>
+    /// <summary>Hit-test tolerance for shapes, in screen pixels (constant regardless of zoom).</summary>
     private const double HitTolerancePixels = 3;
 
+    /// <summary>Grab radius around a handle center, in screen pixels (a bit larger than the drawn square).</summary>
+    private const double HandleGrabPixels = HandleRenderer.Size / 2 + 2;
+
     private readonly ShapeRenderer _shapeRenderer = new();
+    private readonly HandleRenderer _handleRenderer = new();
     private readonly GridRenderer _gridRenderer = new();
     private DrawingEditor? _editor;
     private double _gridSize = 20;
@@ -95,6 +100,9 @@ public sealed class WorkspaceControl : Control
 
     private double HitTolerance => Viewport.ScreenToWorldLength(HitTolerancePixels);
 
+    /// <summary>Resize handles are only offered for a single selected shape.</summary>
+    private Shape? HandleOwner => _editor?.Selection.Count == 1 ? _editor.Selection.Primary : null;
+
     // ---- Painting -----------------------------------------------------------------------------
 
     protected override void OnPaint(PaintEventArgs e)
@@ -111,6 +119,9 @@ public sealed class WorkspaceControl : Control
         // List order is Z-order: first drawn is at the bottom.
         foreach (var shape in _editor.Document.Shapes)
             _shapeRenderer.Draw(g, shape, Viewport, VisualStateOf(shape), Font);
+
+        if (HandleOwner is { } owner && _gesture is not MoveGesture)
+            _handleRenderer.Draw(g, owner, Viewport);
 
         _gesture?.Paint(g, Viewport);
     }
@@ -129,7 +140,7 @@ public sealed class WorkspaceControl : Control
         if (_editor is null || e.Button != MouseButtons.Left || _gesture is not null) return;
 
         var ctrl = (ModifierKeys & Keys.Control) != 0;
-        _gesture = SelectTool.MouseDown(_editor, ToWorld(e.Location), HitTolerance, ctrl);
+        _gesture = SelectTool.MouseDown(_editor, ToWorld(e.Location), HitTolerance, ctrl, HitTestHandle(e.Location));
         _gestureStartScreen = e.Location;
         _gestureDragging = false;
         Invalidate();
@@ -152,7 +163,7 @@ public sealed class WorkspaceControl : Control
             return;
         }
 
-        SetHovered(_editor?.Document.HitTest(world, HitTolerance));
+        UpdateHoverAndCursor(e.Location, world);
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
@@ -163,6 +174,7 @@ public sealed class WorkspaceControl : Control
         var gesture = _gesture;
         _gesture = null; // cleared first: Complete may raise events that repaint the control
         gesture.Complete(ToWorld(e.Location), _gestureDragging);
+        UpdateHoverAndCursor(e.Location, ToWorld(e.Location));
         Invalidate();
     }
 
@@ -198,6 +210,33 @@ public sealed class WorkspaceControl : Control
         Invalidate();
     }
 
+    private void UpdateHoverAndCursor(Point screen, Point2D world)
+    {
+        if (HitTestHandle(screen) is { } h)
+        {
+            SetHovered(null);
+            Cursor = HandleRenderer.CursorFor(h.Handle);
+            return;
+        }
+
+        var hit = _editor?.Document.HitTest(world, HitTolerance);
+        SetHovered(hit);
+        Cursor = hit is null ? Cursors.Default : Cursors.SizeAll;
+    }
+
+    private (Shape Shape, ResizeHandle Handle)? HitTestHandle(Point screen)
+    {
+        if (HandleOwner is not { } shape) return null;
+        var pointer = new Point2D(screen.X, screen.Y);
+        foreach (var handle in ResizeHandles.For(shape))
+        {
+            var center = Viewport.WorldToScreen(ResizeHandles.PositionOf(shape.Bounds, handle));
+            if (Math.Abs(pointer.X - center.X) <= HandleGrabPixels && Math.Abs(pointer.Y - center.Y) <= HandleGrabPixels)
+                return (shape, handle);
+        }
+        return null;
+    }
+
     private bool IsBeyondDragThreshold(Point location)
     {
         var drag = SystemInformation.DragSize;
@@ -222,6 +261,7 @@ public sealed class WorkspaceControl : Control
         {
             Editor = null;
             _shapeRenderer.Dispose();
+            _handleRenderer.Dispose();
             _gridRenderer.Dispose();
         }
         base.Dispose(disposing);
@@ -241,8 +281,10 @@ public sealed class WorkspaceControl : Control
         editor.Selection.SelectionChanged -= OnModelChanged;
     }
 
-    private void OnShapesChanged(object? sender, Core.Document.ShapeCollectionChangedEventArgs e)
+    private void OnShapesChanged(object? sender, ShapeCollectionChangedEventArgs e)
     {
+        // A shape removed while being dragged (e.g. undo through a shortcut) invalidates the gesture.
+        CancelGesture();
         if (ReferenceEquals(e.Shape, _hovered)) _hovered = null;
         Invalidate();
     }
