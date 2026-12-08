@@ -21,7 +21,7 @@ public partial class AboutForm : Form
     {
         InitializeComponent();
 
-        var product = Application.ProductName ?? "Schueco Frame";
+        var product = Application.ProductName ?? "Schüco Frame";
         var version = Assembly.GetExecutingAssembly().GetName().Version;
         Text = $"About {product}";
         lblTitle.Text = product;
@@ -52,7 +52,7 @@ public partial class AboutForm : Form
 
         AddHeading("What is it?", first: true);
         AddParagraph(
-            "Schueco Frame is a lightweight desktop editor for drawing and arranging simple geometric " +
+            "Schüco Frame is a lightweight desktop editor for drawing and arranging simple geometric " +
             "shapes on a two-dimensional workspace. Create rectangles and circles, place them precisely, " +
             "adjust their size and properties, and experiment freely: every change can be undone.");
 

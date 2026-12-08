@@ -86,7 +86,7 @@ namespace SchuecoFrame.App
             lblTitle.Name = "lblTitle";
             lblTitle.Size = new Size(176, 32);
             lblTitle.TabIndex = 0;
-            lblTitle.Text = "Schueco Frame";
+            lblTitle.Text = "Schüco Frame";
             // 
             // lblHeaderLine
             // 
@@ -183,7 +183,7 @@ namespace SchuecoFrame.App
             ShowIcon = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            Text = "About Schueco Frame";
+            Text = "About Schüco Frame";
             pnlHeader.ResumeLayout(false);
             pnlHeader.PerformLayout();
             pnlFooter.ResumeLayout(false);

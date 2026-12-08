@@ -348,7 +348,7 @@ namespace SchuecoFrame.App
             MinimumSize = new Size(800, 500);
             Name = "MainForm";
             StartPosition = FormStartPosition.CenterScreen;
-            Text = "Schueco Frame";
+            Text = "Schüco Frame";
             toolStrip.ResumeLayout(false);
             toolStrip.PerformLayout();
             statusStrip.ResumeLayout(false);
